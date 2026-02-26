@@ -1,21 +1,21 @@
 # gsheet-mcp-go
 
-Google Spreadsheet を安全に扱うための、ローカル実行向け MCP サーバー (`Go`) です。
+A lightweight local MCP server in Go for safe Google Spreadsheet operations.
 
-主な目的:
-- シート全体の読み取りを Codex から実行可能にする
-- 既存値を上書きしそうな書き込みを自動ブロックし、承認フローを必須化する
-- 書き込み操作を監査ログ(JSONL)に残す
+Primary goals:
+- Allow Codex to read sheet data (including full-sheet workflows)
+- Prevent accidental overwrite of existing values with an explicit approval flow
+- Keep auditable write history in JSONL logs
 
-## 特徴
+## Features
 
-- `stdio` で動作する軽量 MCP サーバー
-- 読み取り系ツール: シート一覧、範囲読み取り、全シート読み取り
-- 安全書き込み:
-  - 空セルのみなら即時反映
-  - 既存値がある場合は `operation_id` を発行して承認待ち
-  - 承認時に再チェックして、値が変わっていたら中断
-- 監査ログ:
+- Lightweight `stdio` MCP server
+- Read tools: sheet listing, range read, full-sheet read
+- Safe write flow:
+  - Immediate commit when target cells are empty
+  - Pending operation with `operation_id` when overwrite risk is detected
+  - Re-validation at approval time; abort if data changed
+- Audit logging:
   - `write_requires_approval`
   - `write_committed`
   - `write_committed_after_approval`
@@ -23,7 +23,7 @@ Google Spreadsheet を安全に扱うための、ローカル実行向け MCP �
   - `write_aborted_stale`
   - `append_committed`
 
-## 提供ツール
+## Tools
 
 - `gsheet_get_spreadsheet`
 - `gsheet_list_sheets`
@@ -35,31 +35,31 @@ Google Spreadsheet を安全に扱うための、ローカル実行向け MCP �
 - `gsheet_append_values`
 - `gsheet_get_audit_logs`
 
-## セットアップ
+## Setup
 
-### 1. Google Cloud 側
+### 1. Google Cloud setup
 
-1. Google Cloud でプロジェクトを作成
-2. `Google Sheets API` を有効化
-3. サービスアカウントを作成し、JSON キーを発行
-4. 対象 Spreadsheet をサービスアカウントのメールアドレスに共有
+1. Create a Google Cloud project.
+2. Enable `Google Sheets API`.
+3. Create a service account and generate a JSON key.
+4. Share the target spreadsheet with the service account email.
 
-推奨:
-- 可能なら対象シート側で Protected range を使って重要セルを保護
-- 役割は最小権限にする
+Recommended hardening:
+- Use protected ranges for critical cells.
+- Keep permissions minimal.
 
-### 2. 環境変数
+### 2. Environment variables
 
-以下のどちらかを必須で設定:
-- `GOOGLE_APPLICATION_CREDENTIALS` (JSONファイルパス)
-- `GOOGLE_SERVICE_ACCOUNT_JSON` (JSON文字列)
+Set one of the following (required):
+- `GOOGLE_APPLICATION_CREDENTIALS` (path to JSON key file)
+- `GOOGLE_SERVICE_ACCOUNT_JSON` (raw JSON string)
 
-任意:
-- `GOOGLE_IMPERSONATE_USER` (Google Workspace の domain-wide delegation を使う場合)
-- `GSHEET_MCP_AUDIT_LOG_PATH` (デフォルト: `./logs/audit.jsonl`)
-- `GSHEET_MCP_PENDING_TTL_SECONDS` (デフォルト: `900` 秒)
+Optional:
+- `GOOGLE_IMPERSONATE_USER` (for domain-wide delegation in Google Workspace)
+- `GSHEET_MCP_AUDIT_LOG_PATH` (default: `./logs/audit.jsonl`)
+- `GSHEET_MCP_PENDING_TTL_SECONDS` (default: `900`)
 
-例:
+Example:
 
 ```bash
 export GOOGLE_APPLICATION_CREDENTIALS="$PWD/credentials.json"
@@ -67,16 +67,16 @@ export GSHEET_MCP_AUDIT_LOG_PATH="$PWD/logs/audit.jsonl"
 export GSHEET_MCP_PENDING_TTL_SECONDS=900
 ```
 
-### 3. 実行
+### 3. Run
 
 ```bash
 go mod tidy
 go run ./cmd/gsheet-mcp-go
 ```
 
-## Codex / MCP クライアント設定例
+## Codex / MCP client config example
 
-`command` はローカル実行コマンドを指定します。
+Set `command` to launch the server locally.
 
 ```json
 {
@@ -95,29 +95,29 @@ go run ./cmd/gsheet-mcp-go
 }
 ```
 
-## 安全書き込みフロー
+## Safe write workflow
 
-1. `gsheet_safe_write_values` を呼ぶ
-2. 既存値がない場合: 即時 `written`
-3. 既存値がある場合: `requires_approval` + `operation_id`
-4. 内容確認後、`gsheet_approve_pending_write` を `approve=true` で呼ぶ
-5. 承認前と現在値が変わっていた場合は `aborted_stale` で中断
+1. Call `gsheet_safe_write_values`.
+2. If no existing values are in the target range, status is `written`.
+3. If existing values are found, status is `requires_approval` with `operation_id`.
+4. Review and call `gsheet_approve_pending_write` with `approve=true`.
+5. If range contents changed after request creation, the operation returns `aborted_stale`.
 
-拒否する場合:
-- `gsheet_approve_pending_write` に `approve=false`
+To reject a pending operation:
+- Call `gsheet_approve_pending_write` with `approve=false`.
 
-## 監査ログ
+## Audit logs
 
-- 形式: JSON Lines (`.jsonl`)
-- デフォルトパス: `./logs/audit.jsonl`
-- `gsheet_get_audit_logs` で最新エントリ確認可能
+- Format: JSON Lines (`.jsonl`)
+- Default path: `./logs/audit.jsonl`
+- You can fetch recent entries via `gsheet_get_audit_logs`
 
-## 開発
+## Development
 
 ```bash
 go test ./...
 ```
 
-## ライセンス
+## License
 
 MIT

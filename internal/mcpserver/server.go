@@ -31,7 +31,7 @@ func New(sheets *sheetclient.Client, auditLogger *audit.Logger, pending *safewri
 		"0.1.0",
 		server.WithToolCapabilities(true),
 		server.WithRecovery(),
-		server.WithInstructions("Google Spreadsheet を安全に読み書きするための MCP サーバーです。上書き候補は承認ステップが必要です。"),
+		server.WithInstructions("An MCP server for safe Google Spreadsheet read/write operations. Writes that may overwrite existing values require an explicit approval step."),
 	)
 
 	app.registerTools(s)
@@ -40,16 +40,16 @@ func New(sheets *sheetclient.Client, auditLogger *audit.Logger, pending *safewri
 
 func (a *App) registerTools(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("gsheet_get_spreadsheet",
-		mcp.WithDescription("Spreadsheet メタデータを取得します"),
+		mcp.WithDescription("Get spreadsheet metadata"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("spreadsheet_id", mcp.Required(), mcp.Description("Google Spreadsheet ID")),
-		mcp.WithBoolean("include_grid_data", mcp.Description("true にするとグリッドデータも返します(重い)")),
+		mcp.WithBoolean("include_grid_data", mcp.Description("If true, include grid data (larger response)")),
 	), a.handleGetSpreadsheet)
 
 	s.AddTool(mcp.NewTool("gsheet_list_sheets",
-		mcp.WithDescription("Spreadsheet 内のシート一覧を取得します"),
+		mcp.WithDescription("List sheets in a spreadsheet"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
@@ -57,77 +57,77 @@ func (a *App) registerTools(s *server.MCPServer) {
 	), a.handleListSheets)
 
 	s.AddTool(mcp.NewTool("gsheet_read_values",
-		mcp.WithDescription("任意レンジの値を読み取ります"),
+		mcp.WithDescription("Read values from an arbitrary range"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("spreadsheet_id", mcp.Required(), mcp.Description("Google Spreadsheet ID")),
-		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (例: Sheet1!A1:D10)")),
-		mcp.WithString("major_dimension", mcp.Description("ROWS または COLUMNS")),
+		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (e.g. Sheet1!A1:D10)")),
+		mcp.WithString("major_dimension", mcp.Description("ROWS or COLUMNS")),
 		mcp.WithString("value_render_option", mcp.Description("FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA")),
-		mcp.WithString("date_time_render_option", mcp.Description("SERIAL_NUMBER または FORMATTED_STRING")),
+		mcp.WithString("date_time_render_option", mcp.Description("SERIAL_NUMBER or FORMATTED_STRING")),
 	), a.handleReadValues)
 
 	s.AddTool(mcp.NewTool("gsheet_read_all_sheets",
-		mcp.WithDescription("Spreadsheet 内の全シートの使用中セルを読み取ります"),
+		mcp.WithDescription("Read used cells from all sheets in a spreadsheet"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("spreadsheet_id", mcp.Required(), mcp.Description("Google Spreadsheet ID")),
-		mcp.WithBoolean("include_empty_sheets", mcp.Description("空シートも結果に含める")),
-		mcp.WithNumber("max_sheets", mcp.Description("読み取る最大シート数。0 で無制限"), mcp.Min(0)),
-		mcp.WithString("major_dimension", mcp.Description("ROWS または COLUMNS")),
+		mcp.WithBoolean("include_empty_sheets", mcp.Description("Include empty sheets in output")),
+		mcp.WithNumber("max_sheets", mcp.Description("Maximum number of sheets to read. 0 means unlimited"), mcp.Min(0)),
+		mcp.WithString("major_dimension", mcp.Description("ROWS or COLUMNS")),
 		mcp.WithString("value_render_option", mcp.Description("FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA")),
-		mcp.WithString("date_time_render_option", mcp.Description("SERIAL_NUMBER または FORMATTED_STRING")),
+		mcp.WithString("date_time_render_option", mcp.Description("SERIAL_NUMBER or FORMATTED_STRING")),
 	), a.handleReadAllSheets)
 
 	s.AddTool(mcp.NewTool("gsheet_safe_write_values",
-		mcp.WithDescription("安全に値を書き込みます。既存値がある場合は承認待ち操作を作成します"),
+		mcp.WithDescription("Write values safely. If target cells already contain values, create a pending operation for approval"),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(true),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("spreadsheet_id", mcp.Required(), mcp.Description("Google Spreadsheet ID")),
-		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (例: Sheet1!B2:D5)")),
-		mcp.WithArray("values", mcp.Required(), mcp.Description("2次元配列の書き込みデータ"), mcp.Items(map[string]any{"type": "array"})),
-		mcp.WithString("value_input_option", mcp.Description("RAW または USER_ENTERED (default: USER_ENTERED)")),
-		mcp.WithString("requester_note", mcp.Description("監査ログ用メモ")),
+		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (e.g. Sheet1!B2:D5)")),
+		mcp.WithArray("values", mcp.Required(), mcp.Description("2D array of values to write"), mcp.Items(map[string]any{"type": "array"})),
+		mcp.WithString("value_input_option", mcp.Description("RAW or USER_ENTERED (default: USER_ENTERED)")),
+		mcp.WithString("requester_note", mcp.Description("Optional note stored in audit logs")),
 	), a.handleSafeWriteValues)
 
 	s.AddTool(mcp.NewTool("gsheet_approve_pending_write",
-		mcp.WithDescription("承認待ちの上書き操作を承認または拒否します"),
+		mcp.WithDescription("Approve or reject a pending overwrite operation"),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(true),
 		mcp.WithOpenWorldHintAnnotation(false),
-		mcp.WithString("operation_id", mcp.Required(), mcp.Description("gsheet_safe_write_values が返した operation_id")),
-		mcp.WithBoolean("approve", mcp.Required(), mcp.Description("true: 承認して実行 / false: 拒否")),
+		mcp.WithString("operation_id", mcp.Required(), mcp.Description("operation_id returned by gsheet_safe_write_values")),
+		mcp.WithBoolean("approve", mcp.Required(), mcp.Description("true: approve and execute / false: reject")),
 	), a.handleApprovePendingWrite)
 
 	s.AddTool(mcp.NewTool("gsheet_list_pending_writes",
-		mcp.WithDescription("承認待ちの上書き操作一覧を表示します"),
+		mcp.WithDescription("List pending overwrite operations"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 	), a.handleListPendingWrites)
 
 	s.AddTool(mcp.NewTool("gsheet_append_values",
-		mcp.WithDescription("行追加で安全に値を追記します (既存セル上書き回避に有効)"),
+		mcp.WithDescription("Append values safely by adding rows (helps avoid overwriting existing cells)"),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
 		mcp.WithString("spreadsheet_id", mcp.Required(), mcp.Description("Google Spreadsheet ID")),
-		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (例: Sheet1!A:D)")),
-		mcp.WithArray("values", mcp.Required(), mcp.Description("2次元配列の追記データ"), mcp.Items(map[string]any{"type": "array"})),
-		mcp.WithString("value_input_option", mcp.Description("RAW または USER_ENTERED (default: USER_ENTERED)")),
-		mcp.WithString("insert_data_option", mcp.Description("INSERT_ROWS または OVERWRITE (default: INSERT_ROWS)")),
-		mcp.WithString("requester_note", mcp.Description("監査ログ用メモ")),
+		mcp.WithString("range", mcp.Required(), mcp.Description("A1 notation range (e.g. Sheet1!A:D)")),
+		mcp.WithArray("values", mcp.Required(), mcp.Description("2D array of values to append"), mcp.Items(map[string]any{"type": "array"})),
+		mcp.WithString("value_input_option", mcp.Description("RAW or USER_ENTERED (default: USER_ENTERED)")),
+		mcp.WithString("insert_data_option", mcp.Description("INSERT_ROWS or OVERWRITE (default: INSERT_ROWS)")),
+		mcp.WithString("requester_note", mcp.Description("Optional note stored in audit logs")),
 	), a.handleAppendValues)
 
 	s.AddTool(mcp.NewTool("gsheet_get_audit_logs",
-		mcp.WithDescription("監査ログ(JSONL)から最新エントリを取得します"),
+		mcp.WithDescription("Read latest entries from the audit log (JSONL)"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithOpenWorldHintAnnotation(false),
-		mcp.WithNumber("limit", mcp.Description("取得件数。デフォルト 50"), mcp.Min(1), mcp.Max(1000)),
+		mcp.WithNumber("limit", mcp.Description("Number of entries to return. Default: 50"), mcp.Min(1), mcp.Max(1000)),
 	), a.handleGetAuditLogs)
 }
 
