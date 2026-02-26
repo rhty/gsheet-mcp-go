@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "gsheet-safe": {
+      "command": "go",
+      "args": ["run", "./cmd/gsheet-mcp-go"],
+      "cwd": "/absolute/path/to/gsheet-mcp-go",
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/absolute/path/to/credentials.json",
+        "GSHEET_MCP_AUDIT_LOG_PATH": "/absolute/path/to/gsheet-mcp-go/logs/audit.jsonl",
+        "GSHEET_MCP_PENDING_TTL_SECONDS": "900"
+      }
+    }
+  }
+}
