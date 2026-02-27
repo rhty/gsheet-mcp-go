@@ -50,6 +50,9 @@ Recommended hardening:
 
 ### 2. Environment variables
 
+The server automatically loads `.env` and `.env.local` from the project root at startup.
+Existing process environment variables take precedence.
+
 Set one of the following (required):
 - `GOOGLE_APPLICATION_CREDENTIALS` (path to JSON key file)
 - `GOOGLE_SERVICE_ACCOUNT_JSON` (raw JSON string)
@@ -62,9 +65,11 @@ Optional:
 Example:
 
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS="$PWD/credentials.json"
-export GSHEET_MCP_AUDIT_LOG_PATH="$PWD/logs/audit.jsonl"
-export GSHEET_MCP_PENDING_TTL_SECONDS=900
+cat > .env <<'EOF'
+GOOGLE_APPLICATION_CREDENTIALS=/absolute/path/credentials.json
+GSHEET_MCP_AUDIT_LOG_PATH=./logs/audit.jsonl
+GSHEET_MCP_PENDING_TTL_SECONDS=900
+EOF
 ```
 
 ### 3. Run
